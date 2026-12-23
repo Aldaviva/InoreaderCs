@@ -6,6 +6,7 @@ using InoreaderCs.Requests;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Unfucked.HTTP.Config;
+using Unfucked.HTTP.Filters;
 
 // ReSharper disable ChangeFieldTypeToSystemThreadingLock - this only works if you are targeting .NET ≥ 9, but this project also targets .NET Standard 2.0
 
@@ -60,9 +61,11 @@ public class InoreaderClient: IInoreaderClient {
             auth.HttpClient = _httpClient;
         }
 
+        AuthFilter authFilter = new(options.AuthClient);
         ApiBase = _httpClient
             .Target(ApiRoot)
-            .Register(new AuthRequestFilter(options.AuthClient), ClientConfig.FirstFilterPosition)
+            .Register((ClientRequestFilter) authFilter, ClientConfig.FirstFilterPosition)
+            .Register((ClientResponseFilter) authFilter, ClientConfig.FirstFilterPosition)
             .Register(_rateLimitReader)
             .Property(PropertyKey.JsonSerializerOptions, JsonOptions)
             .Path("reader/api/0")

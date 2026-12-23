@@ -31,7 +31,7 @@ public sealed class PasswordAuthClient: AbstractAuthClient {
     /// <summary>
     /// <para>Get a user authentication token with a user's email address and password, not OAuth.</para>
     /// </summary>
-    public override async Task<IUserAuthToken> FetchValidUserToken() {
+    public override async Task<IUserAuthToken> FetchValidUserToken(bool force = false) {
         bool shouldSave = false;
         await Synchronizer.WaitAsync().ConfigureAwait(false);
         try {
@@ -43,7 +43,7 @@ public sealed class PasswordAuthClient: AbstractAuthClient {
                 }
             }
 
-            if (CachedPersistedTokenResponses.PasswordAuthToken is null) {
+            if (CachedPersistedTokenResponses.PasswordAuthToken is null || force) {
                 _logger.LogInformation("No saved app token, creating new one...");
                 string appAuthToken = await AuthorizeAppUser().ConfigureAwait(false);
                 CachedPersistedTokenResponses.PasswordAuthToken = appAuthToken;
@@ -77,7 +77,7 @@ public sealed class PasswordAuthClient: AbstractAuthClient {
         try {
             string responseBody = await HttpClient.Target(InoreaderClient.ApiRoot)
                 .Path("accounts/ClientLogin")
-                .Header(HttpHeaders.UserAgent, "Inoreader Android v7.9.11")
+                .Header(HttpHeaders.UserAgent, "Inoreader Android v7.10.8")
                 .Post<string>(requestBody).ConfigureAwait(false);
 
             Dictionary<string, string> responseMap = responseBody.Trim()

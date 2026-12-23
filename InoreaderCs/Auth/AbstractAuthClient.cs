@@ -46,7 +46,7 @@ public abstract class AbstractAuthClient(IAuthTokenPersister authTokenPersister,
     protected PersistedAuthTokens? CachedPersistedTokenResponses { get; set; }
 
     /// <inheritdoc />
-    public abstract Task<IUserAuthToken> FetchValidUserToken();
+    public abstract Task<IUserAuthToken> FetchValidUserToken(bool force = false);
 
     /// <inheritdoc cref="Dispose()" />
     protected virtual void Dispose(bool disposing) {

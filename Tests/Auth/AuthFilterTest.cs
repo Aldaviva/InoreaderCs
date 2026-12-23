@@ -1,17 +1,20 @@
 using InoreaderCs.Auth;
+using System.Net;
 using System.Net.Http.Headers;
 using Unfucked.HTTP.Exceptions;
 using Unfucked.HTTP.Filters;
 
 namespace Tests.Auth;
 
-public class AuthRequestFilterTest {
+public class AuthFilterTest {
 
-    private readonly IAuthClient       _authClient = A.Fake<IAuthClient>();
-    private readonly AuthRequestFilter _filter;
+    private readonly IAuthClient _authClient = A.Fake<IAuthClient>();
+    private readonly AuthFilter  _filter;
+    // private readonly AuthResponseFilter responseFilter;
 
-    public AuthRequestFilterTest() {
-        _filter = new AuthRequestFilter(_authClient);
+    public AuthFilterTest() {
+        _filter = new AuthFilter(_authClient);
+        // responseFilter = new AuthResponseFilter(_authClient);
     }
 
     [Fact]
@@ -59,6 +62,33 @@ public class AuthRequestFilterTest {
         public IDictionary<string, object>? RequestHeaders { get; } = new Dictionary<string, object> {
             ["invalid header name with spaces"] = "header value"
         };
+
+    }
+
+    [Fact]
+    public async Task ReplayOnUnauthorized() {
+        IUnfuckedHttpHandler     httpHandler = A.Fake<UnfuckedHttpHandler>(options => options.CallsBaseMethods());
+        using UnfuckedHttpClient httpClient  = UnfuckedHttpClient.Create(httpHandler);
+        httpClient.Register((ClientRequestFilter) _filter, 0);
+        httpClient.Register((ClientResponseFilter) _filter, 0);
+
+        string userToken = "oldToken";
+        A.CallTo(() => _authClient.FetchValidUserToken(A<bool>._))
+            .Invokes((bool force) => {
+                if (force) {
+                    userToken = "newToken";
+                }
+            })
+            .ReturnsLazily(() => new UserPasswordToken(userToken, 123, "def"));
+
+        A.CallTo(() => httpHandler.TestableSendAsync(
+                An<HttpRequestMessage>.That.Matches(req => req.RequestUri == new Uri("https://www.inoreader.com/reader/api/0/testMethod")), A<CancellationToken>._))
+            .ReturnsLazily((HttpRequestMessage req, CancellationToken ct) =>
+                new HttpResponseMessage(req.Headers.Authorization?.Parameter == "auth=newToken" ? HttpStatusCode.OK : HttpStatusCode.Unauthorized) { RequestMessage = req });
+
+        using HttpResponseMessage actual = await httpClient.Target("https://www.inoreader.com/reader/api/0/testMethod").Get(TestContext.Current.CancellationToken);
+
+        actual.StatusCode.Should().Be(HttpStatusCode.OK);
 
     }
 

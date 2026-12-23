@@ -6,7 +6,7 @@ namespace Tests;
 
 public class NoOpAuthClient: IAuthClient {
 
-    public async Task<IUserAuthToken> FetchValidUserToken() => new NoOpAuthToken();
+    public async Task<IUserAuthToken> FetchValidUserToken(bool force = false) => new NoOpAuthToken();
 
     public void Dispose() => GC.SuppressFinalize(this);
 

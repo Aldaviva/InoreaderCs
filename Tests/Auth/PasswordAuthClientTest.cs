@@ -65,7 +65,7 @@ public class PasswordAuthClientTest: IDisposable {
         A.CallTo(() => _httpHandler.TestableSendAsync(An<HttpRequestMessage>.That.Matches(req =>
             req.Method == HttpMethod.Post &&
             req.RequestUri == new Uri("https://www.inoreader.com/accounts/ClientLogin") &&
-            req.Headers.UserAgent.ToString() == "Inoreader Android v7.9.11" &&
+            req.Headers.UserAgent.ToString() == "Inoreader Android v7.10.8" &&
             req.Content!.Headers.ContentLanguage.Single() == "en_US"), A<CancellationToken>._)).MustHaveHappened();
         actualRequestBody.Should().Be("Email=user%40aldaviva.com&Passwd=abc123&AppId=456&AppKey=789");
         A.CallTo(() => _persister.SaveAuthTokens(A<PersistedAuthTokens>.That.Matches(match => match.PasswordAuthToken == "asdf"))).MustHaveHappenedOnceExactly();
@@ -86,6 +86,28 @@ public class PasswordAuthClientTest: IDisposable {
     }
 
     [Fact]
+    public async Task RecreateOnExpired() {
+        A.CallTo(() => _persister.LoadAuthTokens()).Returns(new PersistedAuthTokens { PasswordAuthToken = "oldToken" });
+
+        A.CallTo(() => _httpHandler.TestableSendAsync(
+                An<HttpRequestMessage>.That.Matches(req => req.Method == HttpMethod.Post && req.RequestUri == new Uri("https://www.inoreader.com/accounts/ClientLogin")), A<CancellationToken>._))
+            .Returns(new HttpResponseMessage {
+                Content = new StringContent(
+                    """
+                    SID=null
+                    LSID=null
+                    Auth=newToken
+                    """,
+                    Encoding.UTF8, MediaTypeNames.Text.Html)
+            });
+
+        IUserAuthToken actual = await _auth.FetchValidUserToken(true);
+
+        actual.AuthenticationHeaderValue.Scheme.Should().Be("GoogleLogin");
+        actual.AuthenticationHeaderValue.Parameter.Should().Be("auth=newToken");
+    }
+
+    [Fact]
     public async Task ProcessingException() {
         A.CallTo(() => _persister.LoadAuthTokens()).Returns<PersistedAuthTokens?>(null);
 
@@ -101,16 +123,15 @@ public class PasswordAuthClientTest: IDisposable {
     public void OverrideHttpClient() {
         PasswordAuthClient auth = new(_password, _persister);
 
-        UnfuckedHttpClient defaultHttpClient = (UnfuckedHttpClient) auth.HttpClient;
+        UnfuckedHttpClient httpClientToDispose   = (UnfuckedHttpClient) auth.HttpClient;
+        long               oldResponseBufferSize = httpClientToDispose.MaxResponseContentBufferSize;
 
         auth.HttpClient = _http;
 
-        var thrower = () => defaultHttpClient.Timeout = TimeSpan.FromMinutes(1);
+        var thrower = () => httpClientToDispose.MaxResponseContentBufferSize = oldResponseBufferSize - 1;
         thrower.Should().Throw<ObjectDisposedException>();
 
         auth.Dispose();
-
-        ((UnfuckedHttpClient) _http).Timeout = TimeSpan.FromMinutes(1);
     }
 
     [Fact]

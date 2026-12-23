@@ -15,6 +15,7 @@ public record PersistedAuthTokens {
     public virtual string? RefreshToken { get; set; }
 
     /// <inheritdoc cref="Oauth2TokenResponse.Expiration" />
+    /// This does not reflect when the <see cref="PasswordAuthToken"/> will expire, which does not have an explicit expiration date in the response body. It will expire at some mysterious, undefined time in the future. To deal with this, <see cref="AuthFilter"/> will retry once if it gets a 401 response.
     public virtual DateTimeOffset? Expiration { get; set; }
 
     /// <summary>

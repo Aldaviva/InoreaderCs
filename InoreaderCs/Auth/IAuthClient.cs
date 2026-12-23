@@ -11,9 +11,10 @@ public interface IAuthClient: IDisposable {
     /// <summary>
     /// Do whatever it takes to get a valid user authentication token. This can include reading a cached token from disk, refreshing an expired token, or requesting a new one, possibly with interactive user input.
     /// </summary>
-    /// <returns>A user access token that is not expired</returns>
+    /// <param name="force"><c>false</c> to allow cached values to be used, or <c>true</c> if the cached values just failed and need to be discarded.</param>
+    /// <returns>A user access token that is not expired.</returns>
     /// <exception cref="InoreaderException.Unauthorized">Wrong credentials or denied access.</exception>
     /// <exception cref="ProcessingException">Network or deserialization error while requesting auth token.</exception>
-    Task<IUserAuthToken> FetchValidUserToken();
+    Task<IUserAuthToken> FetchValidUserToken(bool force = false);
 
 }

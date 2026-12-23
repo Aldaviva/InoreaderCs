@@ -62,7 +62,7 @@ public abstract class Oauth2Client: AbstractAuthClient {
     /// <para>Otherwise, if the user has already authorized this client but the access token has expired, this will silently refresh the access token.</para>
     /// <para>Otherwise, the OAuth2 access token is already valid, so this will do nothing.</para>
     /// </summary>
-    public override async Task<IUserAuthToken> FetchValidUserToken() {
+    public override async Task<IUserAuthToken> FetchValidUserToken(bool force = false) {
         bool shouldSave = false;
         await Synchronizer.WaitAsync().ConfigureAwait(false);
         try {
@@ -80,7 +80,7 @@ public abstract class Oauth2Client: AbstractAuthClient {
                 CachedPersistedTokenResponses.Load(response);
                 _logger.LogInformation("Successfully authorized with a new auth token.");
                 shouldSave = true;
-            } else if (CachedPersistedTokenResponses.Expiration?.Subtract(EarlyRefreshPeriod) < DateTimeOffset.Now && CachedPersistedTokenResponses.RefreshToken is {} refreshToken) {
+            } else if ((CachedPersistedTokenResponses.Expiration?.Subtract(EarlyRefreshPeriod) < DateTimeOffset.Now || force) && CachedPersistedTokenResponses.RefreshToken is {} refreshToken) {
                 try {
                     _logger.LogDebug("Saved auth token is too old (expired {expiration:F}), refreshing it...", CachedPersistedTokenResponses.Expiration);
                     CachedPersistedTokenResponses.Load(await RefreshAuthToken(refreshToken).ConfigureAwait(false));
